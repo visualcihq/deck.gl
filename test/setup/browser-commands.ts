@@ -176,6 +176,14 @@ export const captureAndDiffScreen: BrowserCommand<[options: DiffOptions]> = asyn
 
   const screenshotBuffer = await page.screenshot(screenshotOptions);
 
+  // VisualCI: keep every screenshot (passing or not) for review, named after its golden image
+  const visualciOut = process.env.VISUALCI_OUT;
+  const visualciName = path.basename(options.goldenImage);
+  if (visualciOut && new RegExp(process.env.VISUALCI_ONLY || '').test(visualciName)) {
+    fs.mkdirSync(visualciOut, {recursive: true});
+    fs.writeFileSync(path.join(visualciOut, visualciName), screenshotBuffer);
+  }
+
   // Load and normalize both images using sharp (converts to raw RGBA)
   const goldenSharp = sharp(goldenPath);
   const actualSharp = sharp(screenshotBuffer);

@@ -1,0 +1,45 @@
+# Runs the WebGL render tests and sends every screenshot they take to VisualCI,
+# which compares each one with the approved version and shows what changed for
+# review, including the small changes that pass the 99% golden-image match.
+# This demo sends the line and arc cases (VISUALCI_ONLY) to keep it small;
+# leave the filter out to send them all.
+name: VisualCI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-22.04
+    env:
+      VISUALCI_OUT: ${{ github.workspace }}/visualci-out
+      VISUALCI_ONLY: '^(arc|line|great-circle|path-globe|geojson-line)'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'yarn'
+      - run: corepack enable yarn
+      - run: yarn bootstrap
+      - run: yarn build
+      # VisualCI judges the screenshots, so a case that misses its golden image
+      # doesn't stop them being sent
+      - name: Run WebGL render tests
+        env:
+          RENDER_TEST_DEVICE: webgl
+        run: yarn test-render || echo "Some render tests differ from their golden images"
+      - run: ls visualci-out | wc -l
+      - uses: DocSpring/visualci/clients/github-action@v0.2.32
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
